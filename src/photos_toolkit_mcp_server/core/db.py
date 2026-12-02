@@ -1,0 +1,100 @@
+"""SQLite access: connection settings, schema and migrations."""
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+# Each entry upgrades the database by one version. NEVER edit an old entry;
+# add a new one at the end instead.
+MIGRATIONS: list[str] = [
+    # Version 1: photos and scan history
+    """
+    CREATE TABLE photos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        path TEXT NOT NULL UNIQUE,
+        size INTEGER NOT NULL,
+        mtime_ns INTEGER NOT NULL,
+        sha256 TEXT NOT NULL,
+        phash TEXT NOT NULL,
+        dhash TEXT NOT NULL,
+        width INTEGER NOT NULL,
+        height INTEGER NOT NULL,
+        format TEXT NOT NULL,
+        taken_at TEXT,
+        taken_at_source TEXT NOT NULL DEFAULT 'file',
+        original_name TEXT,
+        is_edited INTEGER NOT NULL DEFAULT 0,
+        scanned_at TEXT NOT NULL
+    );
+    CREATE INDEX idx_photos_sha256 ON photos(sha256);
+    CREATE INDEX idx_photos_taken_at ON photos(taken_at);
+
+    CREATE TABLE scans (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        folder TEXT NOT NULL,
+        started_at TEXT NOT NULL,
+        finished_at TEXT,
+        scanned INTEGER NOT NULL DEFAULT 0,
+        skipped INTEGER NOT NULL DEFAULT 0,
+        failed INTEGER NOT NULL DEFAULT 0
+    );
+    """,
+]
+
+LATEST_VERSION = len(MIGRATIONS)
+
+
+class Database:
+    """Thin wrapper around one SQLite file. Opens a fresh connection per operation."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+
+    def connect(self) -> sqlite3.Connection:
+        """Open a connection with safe settings. Rows behave like dictionaries."""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        conn = sqlite3.connect(self.path, timeout=10)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys = ON")
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = NORMAL")
+        return conn
+
+    @contextmanager
+    def session(self) -> Iterator[sqlite3.Connection]:
+        """Commit if the block succeeds, roll back if it raises, always close."""
+        conn = self.connect()
+        try:
+            yield conn
+            conn.commit()
+        except BaseException:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def schema_version(self) -> int:
+        with self.session() as conn:
+            return int(conn.execute("PRAGMA user_version").fetchone()[0])
+
+    def initialize(self) -> int:
+        """Create or upgrade the schema. Safe to call every time. Returns the version."""
+        with self.session() as conn:
+            current = int(conn.execute("PRAGMA user_version").fetchone()[0])
+            if current > LATEST_VERSION:
+                raise RuntimeError(
+                    f"Database is version {current} but this program only knows {LATEST_VERSION}. "
+                    "It was created by a newer photos-toolkit."
+                )
+            for version in range(current + 1, LATEST_VERSION + 1):
+                try:
+                    conn.executescript(
+                        f"BEGIN;\n{MIGRATIONS[version - 1]}\n"
+                        f"PRAGMA user_version = {version};\nCOMMIT;"
+                    )
+                except sqlite3.Error:
+                    conn.rollback()
+                    raise
+            return LATEST_VERSION
