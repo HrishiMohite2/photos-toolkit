@@ -41,6 +41,42 @@ MIGRATIONS: list[str] = [
         failed INTEGER NOT NULL DEFAULT 0
     );
     """,
+    
+    # Version 2: results of the last match search (one run is kept at a time)
+    """
+    CREATE TABLE match_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at TEXT NOT NULL,
+        mode_requested TEXT NOT NULL,
+        mode_used TEXT NOT NULL,
+        method TEXT NOT NULL,
+        max_distance INTEGER NOT NULL,
+        photos_considered INTEGER NOT NULL,
+        album_copy_groups INTEGER NOT NULL,
+        include_album_copies INTEGER NOT NULL,
+        fallback_used INTEGER NOT NULL,
+        message TEXT NOT NULL
+    );
+    CREATE TABLE match_groups (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        run_id INTEGER NOT NULL REFERENCES match_runs(id) ON DELETE CASCADE,
+        match_type TEXT NOT NULL,
+        score REAL NOT NULL,
+        max_distance INTEGER NOT NULL,
+        album_copy INTEGER NOT NULL DEFAULT 0,
+        keeper_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+        reclaimable_files INTEGER NOT NULL,
+        reclaimable_bytes INTEGER NOT NULL
+    );
+    CREATE INDEX idx_match_groups_run ON match_groups(run_id);
+    CREATE TABLE match_members (
+        group_id INTEGER NOT NULL REFERENCES match_groups(id) ON DELETE CASCADE,
+        photo_id INTEGER NOT NULL REFERENCES photos(id) ON DELETE CASCADE,
+        distance INTEGER NOT NULL,
+        PRIMARY KEY (group_id, photo_id)
+    );
+    CREATE INDEX idx_match_members_photo ON match_members(photo_id);
+    """,
 ]
 
 LATEST_VERSION = len(MIGRATIONS)

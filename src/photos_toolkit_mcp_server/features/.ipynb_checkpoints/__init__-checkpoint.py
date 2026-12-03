@@ -15,6 +15,7 @@ from ..core.context import AppContext
 FEATURES: list[str] = [
     "system",
     "library",
+    "match",
 ]
 
 
