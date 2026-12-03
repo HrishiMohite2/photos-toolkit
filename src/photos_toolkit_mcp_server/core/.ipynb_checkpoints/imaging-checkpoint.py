@@ -12,6 +12,7 @@ import os
 import re
 import warnings
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
 
@@ -166,3 +167,36 @@ def ensure_thumbnail(
     temp.write_bytes(data)
     os.replace(temp, target)  # atomic: nobody ever sees a half-written thumbnail
     return target
+    # ---------- EXIF "taken" time ----------
+
+_EXIF_IFD = 0x8769          # pointer to the block that holds the camera details
+_DATETIME_ORIGINAL = 0x9003  # when the shutter was pressed
+_DATETIME_DIGITIZED = 0x9004
+_DATETIME = 0x0132           # when the file was last saved (weakest hint)
+
+
+def parse_exif_datetime(raw: object) -> datetime | None:
+    """Parse "2021:01:31 14:05:09". EXIF has no timezone, so the result is labelled UTC."""
+    if isinstance(raw, bytes):
+        raw = raw.decode("ascii", "ignore")
+    if not isinstance(raw, str):
+        return None
+    try:
+        moment = datetime.strptime(raw.strip().strip("\x00")[:19], "%Y:%m:%d %H:%M:%S")
+    except ValueError:  # includes the "0000:00:00 00:00:00" placeholder some cameras write
+        return None
+    moment = moment.replace(tzinfo=timezone.utc)
+    return moment if 1971 <= moment.year < 2100 else None
+
+
+def read_exif_datetime(path: Path) -> datetime | None:
+    """The time a photo was taken according to its EXIF data, or None if it has none."""
+    register_heif()
+    try:
+        with Image.open(to_long_path(path)) as img:
+            exif = img.getexif()
+            details = exif.get_ifd(_EXIF_IFD)
+            raw = details.get(_DATETIME_ORIGINAL) or details.get(_DATETIME_DIGITIZED) or exif.get(_DATETIME)
+    except Exception:  # corrupt files are reported by the fingerprint step, not here
+        return None
+    return parse_exif_datetime(raw)

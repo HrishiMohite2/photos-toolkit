@@ -14,6 +14,7 @@ from ..core.context import AppContext
 # Order matters only for the log output. One name per feature folder.
 FEATURES: list[str] = [
     "system",
+    "library",
 ]
 
 
