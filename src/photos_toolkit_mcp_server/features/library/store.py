@@ -111,7 +111,7 @@ def read_status(conn: sqlite3.Connection, database_path: Path) -> LibraryStatus:
 
     notes: list[str] = []
     if total == 0:
-        notes.append("The library is empty. Run library_scan_folder on your unzipped Takeout folder.")
+        notes.append("The library is empty. Run library_scan_folder on a folder of photos (a plain folder or an unzipped Google Takeout).") 
     elif sources.get("file", 0) > total * 0.5:
         notes.append(
             "Most dates come from file times, which are often just the date the file was copied. "
@@ -124,3 +124,4 @@ def read_status(conn: sqlite3.Connection, database_path: Path) -> LibraryStatus:
         last_scan_folder=scan["folder"] if scan else None,
         database_path=str(database_path), notes=notes,
     )
+

@@ -1,0 +1,91 @@
+# photos-toolkit user guide
+
+photos-toolkit finds duplicate and look-alike photos in a folder, shows them side by side, and can
+gather them into album folders or a report. **It never modifies, moves or deletes your original
+photos.** Cleaning up is always done by you.
+
+## 1. Start it
+
+```bash
+cd ~/projects/photos-toolkit
+uv run photos-toolkit-web
+```
+
+Your browser opens at <http://127.0.0.1:8765>. Press Ctrl+C in the terminal to stop it. Options:
+
+| Option | What it does |
+|---|---|
+| `--port 9000` | Use another port (or set `PHOTOS_TOOLKIT_WEB_PORT`) |
+| `--no-browser` | Do not open the browser |
+| `--data-dir /some/folder` | Keep the toolkit's data (its index) somewhere else |
+
+The page is only reachable from this computer.
+
+## 2. Which photos work
+
+- **A plain folder** of JPEG, PNG, WEBP or HEIC photos, with any sub-folders. This is the normal case.
+- **An unzipped Google Takeout** folder. The toolkit then also uses the `.json` files next to the photos
+  for the real dates. The Takeout "album copies" (the same photo stored in a year folder and in an
+  album) are hidden by default, because Google Photos shows them as one photo.
+- Videos are skipped.
+
+## 3. The page, step by step
+
+1. **Read your photos.** Type the full path of the folder (browsers cannot hand a folder path to a page,
+   so paste it, for example `/Users/you/Pictures/photos` or `C:\Users\you\Pictures`). Click
+   *Scan folder*. The first time can take a while; try *Limit* = 50 first on a big library. Scanning
+   again later only reads new or changed photos.
+2. **Find duplicates.**
+   - *Mode:* **Auto** looks for exact copies and, if there are none, continues with similar photos.
+     **Exact** finds identical files only. **Similar** finds photos that look alike: resized,
+     re-compressed, slightly cropped, converted between formats.
+   - *Threshold:* how many of 64 hash bits may differ. Lower is stricter, higher finds more but with
+     more false matches. 8 is a good start.
+   - Each group shows thumbnails side by side. **KEEP** (green) is the suggested best photo: highest
+     resolution, then largest file, then earliest date. It is only a suggestion.
+3. **Albums and reports.**
+   - *Album folders:* one folder per group, holding links to the photos. Choose where they go in the
+     *Albums folder* box, or leave it empty for the toolkit's own folder. **Dry run is on by default**:
+     *Preview albums* shows what would be created and changes nothing. To create the folders, untick
+     *Dry run*, then click *Confirm and create albums* and answer the question. Folders inside the
+     folder you scanned are refused, so the next scan does not mistake them for photos.
+   - *Report file:* an HTML page with the pictures, a CSV for Excel or Sheets, or JSON. Choose the
+     folder, or leave it empty. *Open the latest report* shows it in the browser.
+
+The **command box** at the top runs the same commands as the terminal (`status`, `find --mode similar`,
+`tools`, ...). The buttons below it are shortcuts for the common ones.
+
+## 4. Links, hard links and copies in albums
+
+Albums try three ways to put a photo in a folder: a **symbolic link** (takes no space; it breaks if you
+move the original), then a **hard link** (no space; same drive only), then a **copy** (uses space but
+stands alone). On Windows, symbolic links need Developer Mode, otherwise copies are made.
+
+## 5. The terminal version
+
+```bash
+uv run photos-toolkit-client scan ~/Pictures/photos
+uv run photos-toolkit-client find
+uv run photos-toolkit-client create-albums          # asks where, shows a plan, then asks y/N
+uv run photos-toolkit-client report --output-dir ~/Documents/photo-reports
+uv run photos-toolkit-client --help
+```
+
+## 6. When something goes wrong
+
+| What you see | What to do |
+|---|---|
+| `Folder not found` | Check the path and that the drive is connected |
+| `port 8765 is already in use` | The app is already running, or use `--port` |
+| Empty index message | Run step 1 first |
+| `Group N was not found` | Groups belong to the latest search. Search again |
+| `output_dir must be a full path` | Use a path like `/Users/you/albums` |
+| `inside a photo folder you scanned` | Choose an albums or reports folder outside your photos |
+| A thumbnail says *no preview* | The file was moved or deleted after the scan, or cannot be read |
+| Page says the server stopped | Close the terminal window and start `photos-toolkit-web` again |
+
+## 7. What is stored where
+
+The index (a small database), thumbnails and logs live in the toolkit's data folder (`setup` shows
+it). Delete that folder to start over; your photos are not in it. Albums and reports go where you
+chose.
