@@ -182,10 +182,16 @@ def _scan(
         notes.append(f"{stats.images_without_sidecar} photo(s) had no .json sidecar. Their dates come from "
                      "EXIF data or the file time.")
     if source.name == "folder":
-        notes.append("No Google Takeout .json files were found, so this folder was read as a plain folder.")
+        notes.append(
+            "Read as a plain folder of photos (no Google Takeout .json files found). This is normal and "
+            "works the same for matching. Dates come from the photo's EXIF data, or from the file time."
+        )
     if refresh:
         notes.append(f"{len(refresh)} photo(s) already in the index got their date from a Takeout sidecar.")
-
+    
+    if not hit_limit and (scanned or skipped_cached):
+        notes.append("Next step: run match_find_groups to look for duplicate and look-alike photos.")
+    
     result = ScanResult(
         folder=str(root), source=source.name, images_found=len(items), scanned=scanned,
         skipped_cached=skipped_cached, metadata_updated=len(refresh),

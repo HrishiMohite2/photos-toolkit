@@ -12,11 +12,7 @@ from mcp.server.mcpserver import MCPServer
 from ..core.context import AppContext
 
 # Order matters only for the log output. One name per feature folder.
-FEATURES: list[str] = [
-    "system",
-    "library",
-    "match",
-]
+FEATURES: list[str] = ["system", "library", "match", "albums", "reports"]
 
 
 def register_all(mcp: MCPServer, ctx: AppContext) -> list[str]:

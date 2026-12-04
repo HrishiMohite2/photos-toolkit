@@ -77,6 +77,21 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX idx_match_members_photo ON match_members(photo_id);
     """,
+    
+    # Version 3: a history of exported reports (the files themselves live wherever the person chose)
+    """
+    CREATE TABLE reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        created_at TEXT NOT NULL,
+        format TEXT NOT NULL,
+        path TEXT NOT NULL,
+        run_id INTEGER,
+        groups INTEGER NOT NULL,
+        files_removable INTEGER NOT NULL,
+        bytes_reclaimable INTEGER NOT NULL,
+        file_bytes INTEGER NOT NULL
+    );
+    """,
 ]
 
 LATEST_VERSION = len(MIGRATIONS)

@@ -11,6 +11,11 @@ from PIL import Image, ImageDraw
 from photos_toolkit_mcp_server.core.config import get_settings
 from photos_toolkit_mcp_server.core.imaging import register_heif
 
+import logging
+import os
+
+from photos_toolkit_mcp_server.core.context import AppContext
+from photos_toolkit_mcp_server.core.db import Database
 
 @pytest.fixture(autouse=True)
 def isolated_data_dir(tmp_path, monkeypatch):
@@ -76,3 +81,30 @@ def sample_images(tmp_path_factory) -> dict[str, Path]:
     except Exception:
         pass
     return images
+
+
+
+
+# ---- shared by test_albums.py, test_reports.py and test_plain_folder.py ----
+
+@pytest.fixture
+def ctx():
+    settings = get_settings()
+    settings.ensure_dirs()
+    db = Database(settings.db_path)
+    db.initialize()
+    return AppContext(settings=settings, db=db, logger=logging.getLogger("photos_toolkit.test"))
+
+
+@pytest.fixture
+def make_library(tmp_path, sample_images):
+    """make_library(["original", "resized"], subfolder="photos") copies samples into a new folder."""
+    def build(names: list[str], subfolder: str = "photos") -> Path:
+        folder = tmp_path / subfolder
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            dst = folder / sample_images[name].name
+            shutil.copyfile(sample_images[name], dst)
+            os.utime(dst, (1_600_000_000, 1_600_000_000))
+        return folder
+    return build
