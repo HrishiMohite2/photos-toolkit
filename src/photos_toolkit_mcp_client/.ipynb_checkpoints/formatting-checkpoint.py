@@ -1,0 +1,183 @@
+"""Turn tool results into short, readable text for the console."""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+THUMB_PLACEHOLDER = "[thumbnail omitted]"
+
+
+def human_bytes(n: float) -> str:
+    value = float(n)
+    for unit in ("B", "KB", "MB", "GB"):
+        if abs(value) < 1024:
+            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
+        value /= 1024
+    return f"{value:.1f} TB"
+
+
+def strip_thumbnails(value: Any) -> Any:
+    """Replace base64 thumbnails (huge) with a placeholder, anywhere in a result."""
+    if isinstance(value, dict):
+        return {k: (THUMB_PLACEHOLDER if k == "thumbnail" and v else strip_thumbnails(v)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [strip_thumbnails(v) for v in value]
+    return value
+
+
+def to_json(data: dict) -> str:
+    return json.dumps(strip_thumbnails(data), indent=2, ensure_ascii=False)
+
+
+def _notes(data: dict) -> list[str]:
+    notes = data.get("notes") or []
+    return ["", "Notes:", *[f"  - {n}" for n in notes]] if notes else []
+
+
+def _group_lines(g: dict) -> list[str]:
+    kind = "exact copies" if g["match_type"] == "exact" else "look alike"
+    extra = "  [Takeout album copies]" if g.get("album_copy") else ""
+    lines = [f"Group {g['group_id']}: {g['member_count']} photos, {kind}, score {g['score']:.2f}, "
+             f"{g['reclaimable_files']} file(s) / {human_bytes(g['reclaimable_bytes'])} could go{extra}"]
+    for m in g["members"]:
+        mark = "KEEP" if m["is_keeper"] else "    "
+        lines.append(f"   {mark}  {m['file_name']}  {m['width']}x{m['height']}  {human_bytes(m['size'])}"
+                     f"  (distance {m['distance_to_keeper']})")
+        lines.append(f"         {m['path']}")
+    return lines
+
+
+def _setup(d: dict) -> list[str]:
+    lines = [d["summary"], ""]
+    lines += [f"  [{c['status']}] {c['name']}: {c['detail']}" for c in d["checks"]]
+    return lines
+
+
+def _bootstrap(d: dict) -> list[str]:
+    return d["actions"] or ["Everything already exists. Nothing to do."]
+
+
+def _scan(d: dict) -> list[str]:
+    lines = [f"Folder: {d['folder']}  (read as: {d['source']})",
+             f"Found {d['images_found']} photo(s): {d['scanned']} read, {d['skipped_cached']} already known, "
+             f"{d['failed']} failed, in {d['elapsed_seconds']}s."]
+    if d["removed_from_index"]:
+        lines.append(f"{d['removed_from_index']} photo(s) that no longer exist were removed from the index.")
+    lines += [f"  warning: {w}" for w in d["warnings"]]
+    return lines
+
+
+def _status(d: dict) -> list[str]:
+    if not d["total_photos"]:
+        return ["The index is empty. Run: scan FOLDER"]
+    lines = [f"{d['total_photos']} photos, {human_bytes(d['total_size_bytes'])} in total.",
+             "Formats: " + ", ".join(f"{k} {v}" for k, v in d["formats"].items())]
+    if d.get("earliest_taken_at"):
+        lines.append(f"Dates: {d['earliest_taken_at'][:10]} to {d['latest_taken_at'][:10]}")
+    if d.get("last_scan_folder"):
+        lines.append(f"Last scan: {d['last_scan_folder']} ({d.get('last_scan_at', '')})")
+    return lines
+
+
+def _find(d: dict) -> list[str]:
+    lines = [d["message"],
+             f"{d['groups_total']} group(s): {d['exact_groups']} exact, {d['similar_groups']} similar. "
+             f"{d['reclaimable_files']} file(s) / {human_bytes(d['reclaimable_bytes'])} could go (nothing is deleted).", ""]
+    for g in d["groups"]:
+        lines += _group_lines(g) + [""]
+    if d["groups_total"] > d["groups_returned"]:
+        lines.append(f"Showing {d['groups_returned']} of {d['groups_total']}. Use: groups --offset {d['groups_returned']}")
+    return lines
+
+
+def _groups(d: dict) -> list[str]:
+    if not d["groups"]:
+        return [f"No groups to show (total {d['groups_total']})."]
+    first = d["offset"] + 1
+    lines = [f"Groups {first}-{d['offset'] + d['groups_returned']} of {d['groups_total']}", ""]
+    for g in d["groups"]:
+        lines += _group_lines(g) + [""]
+    return lines
+
+
+def _preview(d: dict) -> list[str]:
+    lines = [f"Group {d['group_id']}: {d['member_count']} photos, score {d['score']:.2f}"]
+    for m in d["members"]:
+        mark = "KEEP" if m["is_keeper"] else "    "
+        thumb = "thumbnail ok" if m.get("thumbnail") else m.get("thumbnail_error") or "no thumbnail"
+        lines.append(f"   {mark}  {m['file_name']}  {m['width']}x{m['height']}  {human_bytes(m['size'])}  [{thumb}]")
+    return lines
+
+
+def _savings(d: dict) -> list[str]:
+    return [f"{d['files_removable']} file(s) could go, freeing {d['readable']}.",
+            f"  exact: {d['exact']['files']} file(s) in {d['exact']['groups']} group(s)",
+            f"  similar: {d['similar']['files']} file(s) in {d['similar']['groups']} group(s)"]
+
+
+def _suggest(d: dict) -> list[str]:
+    lines = [f"{d['albums_total']} album(s) could be made in {d['output_dir']}", ""]
+    lines += [f"  {a['album_name']}  ({a['photo_count']} photos)" for a in d["albums"]]
+    return lines
+
+
+def _create(d: dict) -> list[str]:
+    where = d["output_dir"]
+    if d["dry_run"]:
+        new = sum(m["status"] == "new" for a in d["albums"] for m in a["members"])
+        lines = [f"PLAN (nothing created yet): {d['albums_planned']} album folder(s) in {where}", ""]
+        lines += [f"  {a['album_name']}  ({a['photo_count']} photos)" for a in d["albums"]]
+        lines.append(f"\n{new} new file(s) would be created (shown albums only).")
+        return lines
+    methods = ", ".join(f"{k} {v}" for k, v in d["created_by_method"].items()) or "none"
+    lines = [f"Created {d['files_created']} file(s) in {d['albums_created']} album folder(s) under {where} ({methods})."]
+    if d["files_already_there"]:
+        lines.append(f"{d['files_already_there']} were already there.")
+    if d["files_missing"]:
+        lines.append(f"{d['files_missing']} original(s) could not be found and were skipped.")
+    lines += [f"  failed: {f}" for f in d["failures"]]
+    return lines
+
+
+def _report(d: dict) -> list[str]:
+    return [f"Report written: {d['path']}",
+            f"{d['groups_exported']} of {d['groups_total']} group(s), {d['files_removable']} file(s) / "
+            f"{d['readable']} could go. File size {human_bytes(d['file_bytes'])}."]
+
+
+def _tools(d: dict) -> list[str]:
+    width = max((len(t["name"]) for t in d["tools"]), default=10)
+    lines = []
+    for t in d["tools"]:
+        how = f"command: {t['command']}" if t["command"] else f"use: call {t['name']}"
+        lines.append(f"{t['name'].ljust(width)}  {t['summary']}  [{how}]")
+    return lines
+
+
+def _prompts(d: dict) -> list[str]:
+    return [f"{p['name']}: {p['description']}" for p in d["prompts"]]
+
+
+def _resources(d: dict) -> list[str]:
+    return [f"{r['uri']}: {r['description']}" for r in d["resources"]]
+
+
+FORMATTERS = {
+    "setup": _setup, "bootstrap": _bootstrap, "scan": _scan, "status": _status, "find": _find,
+    "groups": _groups, "preview": _preview, "savings": _savings, "suggest-albums": _suggest,
+    "create-albums": _create, "report": _report, "tools": _tools, "prompts": _prompts, "resources": _resources,
+}
+
+
+def format_result(command: str, data: dict) -> str:
+    """Readable text for a command's result. Unknown shapes fall back to JSON."""
+    if "text" in data and len(data) == 1:
+        return data["text"]
+    formatter = FORMATTERS.get(command)
+    if formatter is None:
+        return to_json(data)
+    try:
+        lines = formatter(data)
+    except (KeyError, TypeError):
+        return to_json(data)  # a newer server changed the result's shape: show it as it is
+    return "\n".join([*lines, *_notes(data)]).rstrip()
