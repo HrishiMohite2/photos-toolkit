@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Virtual environment and tools
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# Local data: never commit your photos, the index, reports or albums
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+/albums/
+/reports/
+/photos/
+.env

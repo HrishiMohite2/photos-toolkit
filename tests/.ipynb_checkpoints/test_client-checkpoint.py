@@ -286,3 +286,9 @@ def test_cli_data_dir_option_selects_another_index(capsys, library, tmp_path):
 def test_cli_tools_listing(capsys):
     code, out, _ = cli_run(capsys, "tools")
     assert code == 0 and "library_scan_folder" in out and "command: scan" in out
+
+def test_cli_survives_characters_the_console_cannot_show(capsys, tmp_path):
+    from photos_toolkit_mcp_client.cli import _make_output_safe
+    _make_output_safe()                                        # must not raise on any stream
+    code, _, err = cli_run(capsys, "scan", str(tmp_path / "caf\u00e9 \u2192 photos"))
+    assert code == 1 and "Error:" in err

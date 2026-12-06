@@ -108,8 +108,19 @@ def test_originals_are_never_changed(ctx, groups, tmp_path):
 
 # ---------- create: results ----------
 
+def symlinks_allowed(tmp_path: Path) -> bool:
+    try:
+        (tmp_path / "probe-link").symlink_to(tmp_path)
+    except (OSError, NotImplementedError):
+        return False
+    return True
+
+
 def test_creates_links_with_the_chosen_mode(ctx, groups, tmp_path):
+    if not symlinks_allowed(tmp_path):
+        pytest.skip("this system does not allow creating symbolic links")
     out = tmp_path / "deep" / "out"
+    # ... the rest of the test stays the same
     result = service.create_local(ctx, str(out), dry_run=False, confirm=True, link_mode="symlink")
     assert result.files_created == 3 and result.created_by_method == {"symlink": 3}
     (album,) = result.albums

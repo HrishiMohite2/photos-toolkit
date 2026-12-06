@@ -99,9 +99,20 @@ async def _run(ns: Any) -> int:
               "Try: photos-toolkit-client --verbose setup", file=sys.stderr)
         return 1
 
+def _make_output_safe() -> None:
+    """A Windows console (or a pipe) may not be able to show every character, such as a letter with an
+    accent in a file name. Show a ? instead of crashing."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(errors="replace")
+        except (AttributeError, ValueError):
+            pass  # not a real text stream (for example when tests capture the output)
+
 
 def main(argv: list[str] | None = None) -> int:
+    _make_output_safe()
     parser = build_parser()
+    # ... the rest of main stays exactly as it was
     try:
         ns = parser.parse_args(argv)
     except CommandError as exc:
