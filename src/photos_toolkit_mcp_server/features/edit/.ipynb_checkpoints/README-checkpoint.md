@@ -1,19 +1,36 @@
-# Feature: edit (placeholder)
+# Feature: edit
 
-Nothing is registered here yet, on purpose.
+Edits photos, always by writing a NEW file. First job: crop phone screenshots to the picture.
 
-## Rules for when this feature is built
+## Status
 
-1. **Never modify an original.** Edits write a NEW file (for example into an output folder the person
-   chooses, using `core/outputs.py`) and leave the original untouched.
+| Stage | What | State |
+|---|---|---|
+| E1 | `detect.py`: finds the picture inside a screenshot (pure Pillow + numpy); `models.py`: `CropCandidate` | done |
+| E2 | Pick out which scanned photos are screenshots; store proposals; tool `edit_find_screenshots` | next |
+| E3 | Review and apply tools (`edit_apply_crops` needs `dry_run=false` AND `confirm=true`) | planned |
+| E4-E6 | Client commands, web page card, docs | planned |
+
+Nothing is registered with the server yet: the feature still adds no tools.
+
+## Rules for this feature
+
+1. **Never modify an original.** Edits write a NEW file (into an output folder the person chooses, using
+   `core/outputs.py`) and leave the original untouched.
 2. **Safe by default.** Anything that writes needs `dry_run=True` by default and `confirm=True` to run,
    like `albums_create_local`.
-3. **Tool names** use the `edit_` prefix: `edit_<action>_<object>`, for example `edit_rotate_photo`.
+3. **Tool names** use the `edit_` prefix: `edit_<action>_<object>`.
 4. Follow `docs/ADDING_A_FEATURE.md`: `tools.py`, `service.py`, `models.py`, tests, and one line in
    `features/__init__.py` (the name `edit` is already listed).
 
-## Ideas
+## Checking the cropper against your own crops
 
-- `edit_rotate_photo`, `edit_crop_photo` (write a copy)
-- `edit_fix_dates` (write the date into a copy's EXIF)
-- `edit_convert_format` (HEIC to JPEG copies)
+`scripts/score_crop_detector.py` compares the detector with crops you made by hand:
+
+```bash
+uv run python scripts/score_crop_detector.py ~/crop-samples      # Photo1.jpg next to Photo1_copy.jpg
+```
+
+## Ideas for later
+
+- `edit_rotate_photo`, `edit_fix_dates`, `edit_convert_format` (HEIC to JPEG copies)

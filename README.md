@@ -79,8 +79,16 @@ Resources: `photo://library/stats`, `photo://system/diagnostics`, `photo://match
 `photo://reports/latest`. Prompts: `match_review_groups`, `albums_organize_by_similarity`,
 `library_monthly_cleanup`.
 
-To use the server from an AI assistant that supports MCP, register a stdio server with the command
-`uv run --directory /full/path/to/photos-toolkit photos-toolkit-server`.
+
+To use the server from Claude, register it once; the tested steps for Claude Code and Claude Desktop are in
+[docs/CLAUDE_SETUP.md](docs/CLAUDE_SETUP.md). For Claude Code:
+
+```bash
+claude mcp add --scope user photos-toolkit -- uv run --directory /FULL/PATH/TO/photos-toolkit photos-toolkit-server
+```
+
+Other guides: [Google Takeout export](docs/TAKEOUT.md) and the
+[end-to-end demo and real-data checklist](docs/DEMO.md) (`scripts/make_demo_photos.py` makes a safe practice folder).
 
 ## Where things go (and how to change it)
 
