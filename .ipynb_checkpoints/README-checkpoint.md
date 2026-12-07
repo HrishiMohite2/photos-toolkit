@@ -1,6 +1,6 @@
 # photos-toolkit
 
-![CI](https://github.com/YOUR-USER/photos-toolkit/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/HrishiiMohite/photos-toolkit/actions/workflows/ci.yml/badge.svg)
 
 An extensible toolkit for photo libraries. The first feature finds **exact duplicates** and
 **look-alike photos** (resized, re-compressed, slightly cropped, converted between JPEG/PNG/WEBP/HEIC)
